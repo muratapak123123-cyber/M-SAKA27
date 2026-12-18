@@ -17,8 +17,17 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - name: Download source archive
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "source.zip"
+          $unpack = Join-Path $env:RUNNER_TEMP "source"
+          $archiveUrl = "https://codeload.github.com/${{ github.repository }}/zip/${{ github.sha }}"
+          Invoke-WebRequest -Uri $archiveUrl -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $unpack
+          $source = Get-ChildItem -Path $unpack -Directory | Select-Object -First 1
+          Copy-Item (Join-Path $source.FullName "misaka27.py") -Destination $env:GITHUB_WORKSPACE
+          Copy-Item (Join-Path $source.FullName "LICENSE") -Destination $env:GITHUB_WORKSPACE
 
       - name: Set up Python
         uses: actions/setup-python@v5
