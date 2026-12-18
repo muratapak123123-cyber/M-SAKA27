@@ -40,6 +40,16 @@ jobs:
       - name: Build executable
         run: python -m PyInstaller --clean --noconfirm --onefile --console --name misaka27 misaka27.py
 
+      - name: Smoke-test executable
+        shell: pwsh
+        run: |
+          & .\dist\misaka27.exe --info --validate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\dist\misaka27.exe --export profile.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\dist\misaka27.exe --import profile.json --validate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Assemble ZIP
         shell: pwsh
         run: |
