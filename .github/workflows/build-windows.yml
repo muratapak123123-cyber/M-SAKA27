@@ -85,7 +85,7 @@ jobs:
             if ($null -eq $page -or $page.Content -notmatch "MobileGestalt Plist Inspector") {
               throw "Embedded MobileGestalt Plist interface did not load."
             }
-            if ($page.Content -notmatch "Yüklü Plist'i Tanımla" -or $page.Content -notmatch "Canlı USB taraması yapılmıyor" -or $page.Content -notmatch "dropzone") {
+            if ($page.Content -notmatch "Yüklü Plist'i Tanımla" -or $page.Content -notmatch "Canlı USB taraması yapılmıyor" -or $page.Content -notmatch "dropzone" -or $page.Content -notmatch "iphoneModelSelect") {
               throw "Local plist identification status is missing."
             }
             if ($page.Content -match "/api/device/(connect|status|identify)") {
@@ -115,7 +115,8 @@ jobs:
           This is a local MobileGestalt plist viewer. It does not connect to
           iPhones, change device settings, or upload plist data. Identity
           details are read only from a loaded plist; live USB scanning is not
-          supported. Identity
+          supported. The model selector compares against the loaded plist;
+          iPhone 17/18 identifiers are unverified placeholders. Identity
           details are read only from the loaded plist; live USB scanning is
           not supported.
           Before --reset, import, or profile overwrite, a timestamped backup

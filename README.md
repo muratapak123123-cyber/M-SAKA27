@@ -8,7 +8,9 @@ It reads plist files selected by the user locally and does not connect to
 iPhones, change device settings, or upload plist data. Device identity is
 shown only when present in the loaded plist; live USB scanning is not
 supported. The device panel reports that limitation explicitly and derives
-identity details only from the loaded plist.
+identity details only from the loaded plist. The model selector compares a
+chosen product type to the local plist; the iPhone 17/18 identifiers are
+unverified placeholders.
 
 Profiles can be exported with `--export profile.json`, imported with
 `--import profile.json`, or reset with `--reset`. Existing profiles are backed

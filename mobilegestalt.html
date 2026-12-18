@@ -67,6 +67,10 @@
       border: 1px solid var(--border); border-radius: 12px;
     }
     .device-details { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+    select {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 0.92rem;
+    }
     .dropzone {
       margin-top: 16px; padding: 24px 18px; text-align: center; cursor: pointer;
       background: var(--panel); border: 2px dashed var(--border); border-radius: 14px;
@@ -100,11 +104,28 @@
           <strong id="deviceHeading">Cihaz Bağlantısı</strong>
           <div class="device-details" id="deviceState" role="status" aria-live="polite">Bu sürüm canlı USB cihaz taraması yapmaz.</div>
         </div>
+        <label for="iphoneModelSelect">Plist ile karşılaştır:</label>
+        <select id="iphoneModelSelect" aria-label="Plist ile karşılaştırılacak iPhone modeli">
+          <option value="">Plist'teki modeli kullan</option>
+          <option value="iPhone12,1">iPhone 11</option>
+          <option value="iPhone13,2">iPhone 12</option>
+          <option value="iPhone14,5">iPhone 13</option>
+          <option value="iPhone14,7" selected>iPhone 14</option>
+          <option value="iPhone15,2">iPhone 14 Pro</option>
+          <option value="iPhone15,4">iPhone 15</option>
+          <option value="iPhone16,1">iPhone 15 Pro</option>
+          <option value="iPhone17,3">iPhone 16</option>
+          <option value="iPhone17,1">iPhone 16 Pro</option>
+          <option value="MODEL_17">iPhone 17 (model kodu doğrulanmamış)</option>
+          <option value="MODEL_17_PRO">iPhone 17 Pro (model kodu doğrulanmamış)</option>
+          <option value="MODEL_18">iPhone 18 (model kodu doğrulanmamış)</option>
+          <option value="MODEL_18_PRO">iPhone 18 Pro (model kodu doğrulanmamış)</option>
+        </select>
         <button id="identifyBtn" type="button">Yüklü Plist'i Tanımla</button>
       </div>
       <div style="margin-top:12px;">
         <strong id="idTitle">Yerel plist bekleniyor</strong>
-        <div class="device-details" id="idDetails">Tanımlama, örnek veya yüklediğiniz plist içeriğine dayanır; bağlı bir cihazı sorgulamaz.</div>
+        <div class="device-details" id="idDetails">Tanımlama ve model karşılaştırması yüklenen plist içeriğine dayanır; bağlı bir cihazı sorgulamaz.</div>
       </div>
     </section>
 
@@ -299,9 +320,23 @@
       const model = values["Z/dqyWS6OZTRy10UcmUAhw"] || values["+1TeoctsaQC55zwHZ6MESg"] || "";
       const board = values["/YYygAofPDbhrwToVsXdeA"] || "";
       const modelNumber = values["97JDvERpVwO+GHtthIh7hA"] || "";
+      const productType = values["+1TeoctsaQC55zwHZ6MESg"] ||
+        values["0+nc/Udy4WNG8S+Q7a/s1A"] ||
+        values["G91h5IuJvXISeyngNFqEpg"] ||
+        values["GEsznZwAYGOa1a67QU1Uew"] || "";
       const chip = values["5pYKlGnYYBzGvAlIU8RjEQ"] || "";
       const region = values["yK+xavymRGZ3xWc1tb8XDg"] || "";
       const architecture = values["k7QIBwZJJOVw+Sej/8h8VA"] || "";
+      const selectedModel = byId("iphoneModelSelect").value;
+      const selectedLabel = byId("iphoneModelSelect").selectedOptions[0].textContent;
+      let comparison = `Model plist'ten okunuyor: ${productType || model || "bulunamadı"}`;
+      if (selectedModel.startsWith("MODEL_")) {
+        comparison = `${selectedLabel}; model kodu doğrulanmadığı için karşılaştırma yapılmadı`;
+      } else if (selectedModel) {
+        comparison = productType
+          ? `Seçilen model ${productType === selectedModel ? "plist ile eşleşiyor" : "plist ile eşleşmiyor"}`
+          : "Karşılaştırılamadı: plist'te ürün modeli anahtarı yok";
+      }
       const recognized = Boolean(model || board || modelNumber);
       byId("idTitle").textContent = recognized ? (model || "Model adı plist'te yok") : "Tanınabilir model bilgisi bulunamadı";
       const details = [
@@ -312,6 +347,8 @@
         chip && `Çip: ${chip}`,
         architecture && `Mimari: ${architecture}`,
         region && `Bölge: ${region}`,
+        productType && `Ürün kodu: ${productType}`,
+        comparison,
         parsedData.version !== "-" && `CacheVersion: ${parsedData.version}`,
         "Canlı USB cihazı sorgulanmadı"
       ].filter(Boolean);
@@ -331,6 +368,7 @@
     }
 
     byId("identifyBtn").addEventListener("click", identifyLoadedPlist);
+    byId("iphoneModelSelect").addEventListener("change", identifyLoadedPlist);
     byId("filterInput").addEventListener("input", renderAll);
     byId("clearFilter").addEventListener("click", () => {
       byId("filterInput").value = "";
