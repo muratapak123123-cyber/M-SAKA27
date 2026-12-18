@@ -8,7 +8,8 @@ from pathlib import Path
 
 AUTHOR_NAME = "Berat"
 PROJECT_NAME = "Misaka27"
-DEFAULT_27_VERSIONS: list[str] = ["27.0", "27.1", "27.2", "27.3"]
+CURRENT_VERSION = "27.4"
+DEFAULT_27_VERSIONS: list[str] = ["27.0", "27.1", "27.2", "27.3", CURRENT_VERSION]
 
 
 def is_version_27(version: str) -> bool:
@@ -24,8 +25,8 @@ def default_config() -> dict:
     return {
         "project": PROJECT_NAME,
         "designed_by": AUTHOR_NAME,
-        "target_version": "27.3",
-        "active_version": "27.3",
+        "target_version": CURRENT_VERSION,
+        "active_version": CURRENT_VERSION,
         "supported_versions": list(DEFAULT_27_VERSIONS),
         "tweaks": {
             "dynamic_island": {
@@ -107,7 +108,7 @@ def migrate_to_27_schema(config: dict) -> dict:
 
     target = str(config.get("target_version", base["target_version"])).strip()
     if not is_version_27(target):
-        target = "27.3"
+        target = CURRENT_VERSION
     config["target_version"] = target
 
     active_ver = str(config.get("active_version", target)).strip()
@@ -149,8 +150,8 @@ def migrate_to_27_schema(config: dict) -> dict:
                     ]
                 else:
                     clean_vers = list(DEFAULT_27_VERSIONS)
-                if "27.3" not in clean_vers:
-                    clean_vers.append("27.3")
+                if CURRENT_VERSION not in clean_vers:
+                    clean_vers.append(CURRENT_VERSION)
                 migrated_tweaks[norm_name] = {
                     "enabled": enabled,
                     "supported_27_versions": clean_vers,
@@ -306,13 +307,13 @@ def add_preset_tweaks(config: dict, enabled: bool = False) -> list[str]:
             _, msg = add_tweak(config, name, enabled=enabled)
             messages.append(msg)
         else:
-            if "27.3" not in tweaks[name].get("supported_27_versions", []):
-                tweaks[name].setdefault("supported_27_versions", []).append("27.3")
+            if CURRENT_VERSION not in tweaks[name].get("supported_27_versions", []):
+                tweaks[name].setdefault("supported_27_versions", []).append(CURRENT_VERSION)
             if enabled:
                 tweaks[name]["enabled"] = True
-                messages.append(f"'{name}' aktif edildi (27.3 dahil).")
+                messages.append(f"'{name}' aktif edildi ({CURRENT_VERSION} dahil).")
             else:
-                messages.append(f"'{name}' zaten mevcut (27.3 dahil).")
+                messages.append(f"'{name}' zaten mevcut ({CURRENT_VERSION} dahil).")
     return messages
 
 
@@ -330,7 +331,7 @@ def set_active_version(config: dict, version: str) -> tuple[bool, str]:
     if not is_version_27(cleaned):
         return (
             False,
-            f"'{cleaned}' geçerli bir 27 sürümü değil (örnek: 27.0, 27.1, 27.2, 27.3).",
+            f"'{cleaned}' geçerli bir 27 sürümü değil (örnek: {', '.join(DEFAULT_27_VERSIONS)}).",
         )
 
     config["active_version"] = cleaned
@@ -346,7 +347,7 @@ def set_active_version(config: dict, version: str) -> tuple[bool, str]:
 def check_compatibility(
     config: dict, version: str | None = None
 ) -> list[str]:
-    check_ver = (version or str(config.get("active_version", "27.3"))).strip()
+    check_ver = (version or str(config.get("active_version", CURRENT_VERSION))).strip()
     results: list[str] = []
 
     if not is_version_27(check_ver):
@@ -369,7 +370,7 @@ def check_compatibility(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description=f"{PROJECT_NAME} CLI (27.3 Uyumlu) - {AUTHOR_NAME} tarafından tasarlandı"
+        description=f"{PROJECT_NAME} CLI ({CURRENT_VERSION} Uyumlu) - {AUTHOR_NAME} tarafından tasarlandı"
     )
     parser.add_argument(
         "--config",
@@ -385,12 +386,12 @@ def main() -> None:
     parser.add_argument(
         "--set-version",
         metavar="VER",
-        help="Aktif 27 sürümünü ayarla (örnek: 27.3)",
+        help=f"Aktif 27 sürümünü ayarla (örnek: {CURRENT_VERSION})",
     )
     parser.add_argument(
         "--versions",
         metavar="VER_LIST",
-        help="Virgülle ayrılmış 27 sürümleri (örnek: 27.0,27.3)",
+        help=f"Virgülle ayrılmış 27 sürümleri (örnek: {','.join(DEFAULT_27_VERSIONS)})",
     )
     parser.add_argument(
         "--check-compat",
@@ -443,7 +444,7 @@ def main() -> None:
     parser.add_argument(
         "--reset",
         action="store_true",
-        help="Yapılandırmayı varsayılan 27.3 ayarlarına sıfırla",
+        help=f"Yapılandırmayı varsayılan {CURRENT_VERSION} ayarlarına sıfırla",
     )
     parser.add_argument(
         "--validate",
@@ -536,7 +537,7 @@ def main() -> None:
     if args.validate:
         errors = validate_config(config)
         if not errors:
-            print("Doğrulama başarılı: 27.3 uyumlu yapılandırma geçerli.")
+            print(f"Doğrulama başarılı: {CURRENT_VERSION} uyumlu yapılandırma geçerli.")
         else:
             print("Doğrulama hataları bulundu:")
             for err in errors:
