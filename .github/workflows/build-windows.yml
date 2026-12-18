@@ -64,6 +64,11 @@ jobs:
           @'
           M-SAKA27 27.4 - Windows CLI
 
+          This utility manages local JSON profiles only. It does not connect
+          to iPhones or modify device data.
+          Before --reset or an import replaces an existing profile, a
+          timestamped backup is created beside the profile.
+
           Run misaka27.4.exe in a terminal to see available options.
           Examples:
             misaka27.4.exe --info
