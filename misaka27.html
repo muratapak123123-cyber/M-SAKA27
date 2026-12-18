@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>misaka 27.4 — iOS 27.0–27.4 Beta</title>
+  <style>
+    :root {
+      --bg: #0f1116;
+      --panel: #171a22;
+      --card: #1e232e;
+      --border: #2d3444;
+      --text: #eef2f7;
+      --muted: #9aa5b8;
+      --accent: #e11d48;
+      --accent-soft: rgba(225, 29, 72, 0.14);
+      --ok: #10b981;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 24px 16px 56px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+    }
+    .title { margin: 0; font-size: 1.35rem; }
+    .badge {
+      background: var(--accent-soft); color: #fda4af; border: 1px solid rgba(225, 29, 72, 0.45);
+      padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+    }
+    .alert {
+      margin-top: 16px; background: rgba(225, 29, 72, 0.12);
+      border: 1px solid rgba(225, 29, 72, 0.5); border-radius: 12px; padding: 14px 16px;
+    }
+    .alert strong { color: #fecdd3; display: block; margin-bottom: 4px; }
+    .controls {
+      margin-top: 18px; display: grid; grid-template-columns: 1fr 220px auto; gap: 10px;
+    }
+    input, select, button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 0.95rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .grid {
+      margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px;
+    }
+    .item {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px;
+      display: flex; gap: 10px; align-items: flex-start;
+    }
+    .item input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--accent); }
+    .meta { display: block; color: var(--muted); font-size: 0.82rem; margin-top: 3px; }
+    .tag {
+      display: inline-block; margin-top: 6px; font-size: 0.75rem; padding: 2px 8px;
+      border-radius: 999px; background: rgba(255,255,255,0.06); color: var(--muted);
+    }
+    .section {
+      margin-top: 22px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px 18px;
+    }
+    .cli-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    code { background: var(--bg); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); }
+    @media (max-width: 700px) { .controls { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 class="title">misaka 27.4</h1>
+        <span class="meta">iOS 27.0 – 27.4 Beta Desteği • Profil Yönetimi ve İnce Ayarlar</span>
+      </div>
+      <span class="badge">v27.4</span>
+    </header>
+
+    <div class="alert">
+      <strong>⚠️ Önemli Uyarı</strong>
+      Bu uygulama yerel bir özellik kataloğu ve profil aracıdır. iPhone'a bağlanmaz, cihaz ayarlarını değiştirmez ve özellikleri etkinleştirmez. Onaylanmış bir cihaz işlemi yapılmadığından yeniden başlatma gerekmez.
+    </div>
+
+    <p class="meta">Seçimler yalnızca kopyalanacak özeti oluşturur; bunlar cihaza uygulanmaz.</p>
+
+    <div class="controls">
+      <input id="search" type="search" placeholder="Özellik veya iOS sürümü ara (ör. AoD, 27.4, TrollPad)..." />
+      <select id="model">
+        <option>iPhone 18</option>
+        <option>iPhone 17 Pro / Air</option>
+        <option>iPhone 16 / 16 Pro</option>
+        <option>iPhone 15 / 15 Pro</option>
+        <option selected>iPhone 14</option>
+        <option>iPhone 13 / 12 / 11</option>
+      </select>
+      <button class="primary" id="copyBtn" type="button">Seçili Özeti Kopyala</button>
+    </div>
+
+    <div id="list" class="grid"></div>
+
+    <div class="section">
+      <strong>CLI &amp; Profil Komutları</strong>
+      <div class="cli-row">
+        <button type="button" data-cmd="misaka27.4.exe --export profile_27_4.json">Kopyala: --export</button>
+        <button type="button" data-cmd="misaka27.4.exe --import profile_27_4.json">Kopyala: --import</button>
+        <button type="button" data-cmd="misaka27.4.exe --reset">Kopyala: --reset</button>
+      </div>
+      <p class="meta">Yakında: Çağrı kaydı karşılama mesajlarını devre dışı bırak • Özel yolu değiştirmeye izin ver</p>
+    </div>
+  </div>
+
+  <script>
+    const FEATURES = [
+      ["TrollPad (Çoklu Görev)", "YENİ, macOS gerektirir", "Araç"],
+      ["PWM'yi etkinleştirin", "iOS 26.0+", "Ekran"],
+      ["Güvenlik Araştırma Cihazı (SRD) modu", "iOS 26.0+", "Sistem"],
+      ["App Store'da M çip/Pro çip oyunları (ör. RE4)", "iOS 26.0+", "Oyun"],
+      ["TrollStore Yükleyici", "iOS 15.2 ~ 16.7 RC (20H18) ve 17.0", "Araç"],
+      ["Dinamik Ada", "iOS 16.0+", "Ekran"],
+      ["Şarj Sınırı", "iOS 17.0+", "Pil"],
+      ["Açılış Sesi", "iOS 17.0+", "Sistem"],
+      ["Sahne Yöneticisi", "iOS 16.0+", "Çoklu Görev"],
+      ["Deklanşör Sesi", "iOS 16.0+ (gizli çekim için kullanmayın)", "Kamera"],
+      ["Sürekli Açık Ekran (AoD)", "iOS 18.0+", "Ekran"],
+      ["AoD Canlılığı", "iOS 18.0+ (diğer ince ayarları etkileyebilir)", "Ekran"],
+      ["Apple Pencil", "iOS 18.0+", "Aksesuar"],
+      ["Eylem Düğmesi", "iOS 17.0+", "Donanım"],
+      ["Dahili Depolama", "iOS 17.0+", "Sistem"],
+      ["Saat Arayüzü", "iOS 18.0+", "Arayüz"],
+      ["SOS Çarpışması", "iOS 18.0+", "Güvenlik"],
+      ["TapToWake", "iPhone SE 2/3, iOS 18.0+", "Ekran"],
+      ["Apple Intelligence", "iOS 27.0 – 27.4 Beta (27.4 desteği)", "AI"],
+      ["Yatay Face ID", "iOS 17.0+", "Güvenlik"],
+      ["Eski Fotoğraf Arayüzü", "iOS 18.0+", "Fotoğraflar"],
+      ["iPad Uygulama Desteği", "iOS 16.0+", "Uyumluluk"],
+      ["Geliştirici Modu ve Metal HUD", "iOS 16.0+", "Geliştirici"],
+      ["Kamera Kontrolü", "iOS 18.0+", "Kamera"],
+      ["Uyku Apnesi", "iOS 18.0+", "Sağlık"],
+      ["Bul / Find My", "KH/A cihazları", "Konum"]
+    ];
+
+    const listEl = document.getElementById("list");
+    const searchEl = document.getElementById("search");
+    const state = new Map();
+
+    function render() {
+      const q = searchEl.value.trim().toLowerCase();
+      listEl.innerHTML = "";
+      FEATURES.forEach(([name, note, cat], idx) => {
+        if (q && !`${name} ${note} ${cat}`.toLowerCase().includes(q)) return;
+        const card = document.createElement("label");
+        card.className = "item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = !!state.get(idx);
+        cb.addEventListener("change", () => state.set(idx, cb.checked));
+        const body = document.createElement("div");
+        body.innerHTML = `<div><strong>${name}</strong></div><span class="meta">${note}</span><span class="tag">${cat}</span>`;
+        card.append(cb, body);
+        listEl.appendChild(card);
+      });
+    }
+
+    searchEl.addEventListener("input", render);
+    render();
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const model = document.getElementById("model").value;
+      const selected = FEATURES
+        .filter((_, idx) => state.get(idx))
+        .map(([name]) => `- ${name}`);
+      const text = `misaka 27.4 | Cihaz: ${model}\n${selected.length ? selected.join("\n") : "- Özellik seçilmedi"}`;
+      await navigator.clipboard.writeText(text);
+    });
+
+    document.querySelectorAll("[data-cmd]").forEach(btn => {
+      btn.addEventListener("click", () => navigator.clipboard.writeText(btn.dataset.cmd));
+    });
+  </script>
+</body>
+</html>

@@ -6,7 +6,10 @@ on:
       - build/misaka273-windows
     paths:
       - misaka27.py
+      - misaka27_web.py
+      - misaka27.html
       - LICENSE
+      - README.md
       - .github/workflows/build-windows.yml
   workflow_dispatch:
 
@@ -26,7 +29,8 @@ jobs:
           Invoke-WebRequest -Uri $archiveUrl -OutFile $archive
           Expand-Archive -Path $archive -DestinationPath $unpack
           $source = Get-ChildItem -Path $unpack -Directory | Select-Object -First 1
-          Copy-Item (Join-Path $source.FullName "misaka27.py") -Destination $env:GITHUB_WORKSPACE
+          Copy-Item (Join-Path $source.FullName "misaka27_web.py") -Destination (Join-Path $env:GITHUB_WORKSPACE "misaka27_web.py")
+          Copy-Item (Join-Path $source.FullName "misaka27.html") -Destination (Join-Path $env:GITHUB_WORKSPACE "misaka27.html")
           Copy-Item (Join-Path $source.FullName "LICENSE") -Destination $env:GITHUB_WORKSPACE
 
       - name: Set up Python
@@ -38,21 +42,58 @@ jobs:
         run: python -m pip install --disable-pip-version-check pyinstaller==6.22.3
 
       - name: Build executable
-        run: python -m PyInstaller --clean --noconfirm --onefile --console --name misaka27.4 misaka27.py
+        run: python -m PyInstaller --clean --noconfirm --onefile --console --name misaka27.4 --add-data "misaka27.html;." misaka27_web.py
 
       - name: Smoke-test executable
         shell: pwsh
         run: |
-          & .\dist\misaka27.4.exe --info --validate
+          $testDir = Join-Path $env:RUNNER_TEMP "misaka27-smoke"
+          New-Item -ItemType Directory -Force $testDir | Out-Null
+          $exe = Join-Path $testDir "misaka27.4.exe"
+          Copy-Item .\dist\misaka27.4.exe $exe
+          $profile = Join-Path $testDir "profile_27_4.json"
+          $importFile = Join-Path $testDir "import.json"
+          $exportFile = Join-Path $testDir "export.json"
+          '{"model":"iPhone 16","features":["test"]}' | Set-Content -Path $importFile -Encoding UTF8
+
+          & $exe --import $importFile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & .\dist\misaka27.4.exe --export profile.json
+          & $exe --import $importFile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & .\dist\misaka27.4.exe --import profile.json --validate
+          if (-not (Get-ChildItem -Path "$profile.*.bak" -ErrorAction SilentlyContinue)) {
+            throw "Import did not create a profile backup."
+          }
+          & $exe --export $exportFile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & .\dist\misaka27.4.exe --reset
+          $exported = Get-Content -Raw $exportFile | ConvertFrom-Json
+          if ($exported.version -ne "27.4") { throw "Exported profile version is incorrect." }
+          & $exe --reset
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Get-ChildItem -Path "misaka27_config.json.*.bak" -ErrorAction SilentlyContinue)) {
-            throw "Reset did not create a profile backup."
+          $resetProfile = Get-Content -Raw $profile | ConvertFrom-Json
+          if ($resetProfile.features.Count -ne 0) { throw "Reset did not restore the default profile." }
+
+          $port = 18765
+          $serverProcess = Start-Process -FilePath $exe -ArgumentList @("--port", "$port", "--no-browser") -WorkingDirectory $testDir -PassThru
+          try {
+            $baseUrl = "http://127.0.0.1:$port"
+            $page = $null
+            for ($i = 0; $i -lt 30 -and $null -eq $page; $i++) {
+              try { $page = Invoke-WebRequest -Uri "$baseUrl/" -TimeoutSec 2 }
+              catch { Start-Sleep -Milliseconds 500 }
+            }
+            if ($null -eq $page -or $page.Content -notmatch "Seçimler yalnızca") {
+              throw "Embedded HTML interface did not load."
+            }
+            $blocked = Invoke-WebRequest -Uri "$baseUrl/api/load" -Headers @{ Origin = "https://attacker.example" } -SkipHttpErrorCheck
+            if ($blocked.StatusCode -ne 403) { throw "Cross-origin request was not rejected." }
+            $origin = @{ Origin = $baseUrl }
+            $payload = @{ model = "iPhone 15"; features = @("dynamic_island") } | ConvertTo-Json -Compress
+            $saved = Invoke-RestMethod -Uri "$baseUrl/api/save" -Method Post -ContentType "application/json" -Headers $origin -Body $payload
+            if (-not $saved.ok) { throw "Profile API did not save the profile." }
+            $reset = Invoke-RestMethod -Uri "$baseUrl/api/reset" -Method Post -Headers $origin
+            if (-not $reset.ok -or -not $reset.backup) { throw "API reset did not back up the existing profile." }
+          } finally {
+            if (-not $serverProcess.HasExited) { $serverProcess.Kill(); $serverProcess.WaitForExit() }
           }
 
       - name: Assemble ZIP
@@ -62,23 +103,25 @@ jobs:
           Copy-Item dist\misaka27.4.exe package\
           Copy-Item LICENSE package\
           @'
-          M-SAKA27 27.4 - Windows CLI
+          M-SAKA27 27.4 - Windows local interface
 
-          This utility manages local JSON profiles only. It does not connect
-          to iPhones or modify device data.
-          Before --reset or an import replaces an existing profile, a
-          timestamped backup is created beside the profile.
+          This is a local feature catalog and JSON profile utility. It does
+          not connect to iPhones or apply iOS settings. Feature selections
+          only create a text summary.
+          Before --reset, import, or profile overwrite, a timestamped backup
+          is created beside the affected profile.
 
-          Run misaka27.4.exe in a terminal to see available options.
+          Run misaka27.4.exe to open the interface in your browser.
+          Press Ctrl+C in the terminal to stop the local server.
           Examples:
-            misaka27.4.exe --info
-            misaka27.4.exe --validate
             misaka27.4.exe --export profile.json
             misaka27.4.exe --import profile.json
+            misaka27.4.exe --reset
+            misaka27.4.exe --port 8765
 
-          The configuration file is stored as misaka27_config.json in the
-          current working directory unless --config specifies another path.
+          The profile is stored beside the executable as profile_27_4.json.
           '@ | Set-Content -Path package\README.txt -Encoding UTF8
+          Copy-Item misaka27.html package\
           Compress-Archive -Path package\* -DestinationPath misaka27.4-Windows.zip -Force
 
       - name: Upload Windows files
