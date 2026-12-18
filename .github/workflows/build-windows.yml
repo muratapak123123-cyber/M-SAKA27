@@ -1,0 +1,63 @@
+name: Build Windows package
+
+on:
+  push:
+    branches:
+      - build/misaka273-windows
+    paths:
+      - misaka27.py
+      - LICENSE
+      - .github/workflows/build-windows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PyInstaller
+        run: python -m pip install --disable-pip-version-check pyinstaller==6.22.3
+
+      - name: Build executable
+        run: python -m PyInstaller --clean --noconfirm --onefile --console --name misaka27 misaka27.py
+
+      - name: Assemble ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item dist\misaka27.exe package\
+          Copy-Item LICENSE package\
+          @'
+          M-SAKA27 27.3 - Windows CLI
+
+          Run misaka27.exe in a terminal to see available options.
+          Examples:
+            misaka27.exe --info
+            misaka27.exe --validate
+            misaka27.exe --export profile.json
+            misaka27.exe --import profile.json
+
+          The configuration file is stored as misaka27_config.json in the
+          current working directory unless --config specifies another path.
+          '@ | Set-Content -Path package\README.txt -Encoding UTF8
+          Compress-Archive -Path package\* -DestinationPath misaka27.3-Windows.zip -Force
+
+      - name: Upload Windows files
+        uses: actions/upload-artifact@v4
+        with:
+          name: misaka27.3-Windows
+          path: |
+            dist/misaka27.exe
+            misaka27.3-Windows.zip
+          if-no-files-found: error
+          retention-days: 7
