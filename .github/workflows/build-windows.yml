@@ -85,6 +85,12 @@ jobs:
             if ($null -eq $page -or $page.Content -notmatch "MobileGestalt Plist Inspector") {
               throw "Embedded MobileGestalt Plist interface did not load."
             }
+            if ($page.Content -notmatch "Yüklü Plist'i Tanımla" -or $page.Content -notmatch "Canlı USB taraması yapılmıyor" -or $page.Content -notmatch "dropzone") {
+              throw "Local plist identification status is missing."
+            }
+            if ($page.Content -match "/api/device/(connect|status|identify)") {
+              throw "The package must not claim or call live device APIs."
+            }
             $blocked = Invoke-WebRequest -Uri "$baseUrl/api/load" -Headers @{ Origin = "https://attacker.example" } -SkipHttpErrorCheck
             if ($blocked.StatusCode -ne 403) { throw "Cross-origin request was not rejected." }
             $origin = @{ Origin = $baseUrl }
@@ -107,7 +113,11 @@ jobs:
           M-SAKA27 27.4 - Windows local interface
 
           This is a local MobileGestalt plist viewer. It does not connect to
-          iPhones, change device settings, or upload plist data.
+          iPhones, change device settings, or upload plist data. Identity
+          details are read only from a loaded plist; live USB scanning is not
+          supported. Identity
+          details are read only from the loaded plist; live USB scanning is
+          not supported.
           Before --reset, import, or profile overwrite, a timestamped backup
           is created beside the affected profile.
 

@@ -5,7 +5,10 @@ MİSAKA 27 UYUMLU CİHAZLARI
 
 The Windows build opens a local MobileGestalt plist inspector in your browser.
 It reads plist files selected by the user locally and does not connect to
-iPhones, change device settings, or upload plist data.
+iPhones, change device settings, or upload plist data. Device identity is
+shown only when present in the loaded plist; live USB scanning is not
+supported. The device panel reports that limitation explicitly and derives
+identity details only from the loaded plist.
 
 Profiles can be exported with `--export profile.json`, imported with
 `--import profile.json`, or reset with `--reset`. Existing profiles are backed

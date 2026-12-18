@@ -6,13 +6,14 @@
   <title>MobileGestalt Plist Arayüzü — misaka 27.4</title>
   <style>
     :root {
-      --bg: #0e1117;
-      --panel: #161b24;
-      --card: #1d2430;
-      --border: #2e384b;
-      --text: #eef3fa;
-      --muted: #98a6bc;
+      --bg: #000000;
+      --panel: #09090b;
+      --card: #111114;
+      --border: #242429;
+      --text: #f4f4f5;
+      --muted: #8b8b94;
       --accent: #e11d48;
+      --accent-soft: rgba(225, 29, 72, 0.14);
       --ok: #10b981;
     }
     * { box-sizing: border-box; }
@@ -21,6 +22,7 @@
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
+      min-height: 100vh;
     }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 56px; }
     header {
@@ -60,6 +62,19 @@
     textarea { width: 100%; min-height: 220px; margin-top: 10px; font-family: ui-monospace, monospace; }
     .status { color: var(--ok); font-size: 0.88rem; align-self: center; }
     .notice { margin-top: 14px; color: var(--muted); font-size: 0.88rem; }
+    .device-panel {
+      margin-top: 16px; padding: 14px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 12px;
+    }
+    .device-details { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+    .dropzone {
+      margin-top: 16px; padding: 24px 18px; text-align: center; cursor: pointer;
+      background: var(--panel); border: 2px dashed var(--border); border-radius: 14px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone strong { display: block; margin-bottom: 4px; }
+    .dropzone span { color: var(--muted); font-size: 0.88rem; }
     @media (max-width: 700px) { table { display: block; overflow-x: auto; } }
   </style>
 </head>
@@ -71,17 +86,34 @@
         <div class="sub">CacheUUID: <span id="uuid">-</span> • CacheVersion: <span id="ver">-</span></div>
       </div>
       <div class="actions">
-        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-          <input type="file" id="fileInput" accept=".plist,.xml,application/xml,text/xml" style="display:none;" />
-          <span class="card" style="padding:8px 12px;">Plist Yükle</span>
-        </label>
         <button id="copyJson" class="primary" type="button">JSON Kopyala</button>
         <button id="downloadJson" type="button">JSON İndir</button>
         <span id="status" class="status" role="status" aria-live="polite"></span>
       </div>
     </header>
 
-    <p class="notice">Plist dosyası bu tarayıcıda yerel olarak işlenir; cihaza bağlanılmaz ve ayarlar değiştirilmez. En fazla 10 MB dosya yüklenebilir.</p>
+    <p class="notice">Plist dosyası bu tarayıcıda yerel olarak işlenir; USB üzerinden cihaza bağlanılmaz ve ayarlar değiştirilmez. En fazla 10 MB dosya yüklenebilir.</p>
+
+    <section class="device-panel" aria-labelledby="deviceHeading">
+      <div class="actions">
+        <div>
+          <strong id="deviceHeading">Cihaz Bağlantısı</strong>
+          <div class="device-details" id="deviceState" role="status" aria-live="polite">Bu sürüm canlı USB cihaz taraması yapmaz.</div>
+        </div>
+        <button id="identifyBtn" type="button">Yüklü Plist'i Tanımla</button>
+      </div>
+      <div style="margin-top:12px;">
+        <strong id="idTitle">Yerel plist bekleniyor</strong>
+        <div class="device-details" id="idDetails">Tanımlama, örnek veya yüklediğiniz plist içeriğine dayanır; bağlı bir cihazı sorgulamaz.</div>
+      </div>
+    </section>
+
+    <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Plist dosyası sürükle bırak veya seç">
+      <strong>.plist veya .xml dosyasını buraya sürükleyip bırak</strong>
+      <span>ya da bilgisayardan dosya seçmek için bu alana tıkla</span>
+      <input type="file" id="fileInput" accept=".plist,.xml,application/xml,text/xml" hidden />
+    </div>
+
     <section class="cards" id="summaryCards"></section>
 
     <div class="toolbar">
@@ -151,6 +183,9 @@
 
     let parsedData = { uuid: "-", version: "-", entries: [] };
     const byId = id => document.getElementById(id);
+    const dropzone = byId("dropzone");
+    const fileInput = byId("fileInput");
+    let plistSource = "Yerleşik örnek plist";
 
     function parseNode(node) {
       const tag = node.tagName;
@@ -259,15 +294,43 @@
       }
     }
 
+    function identifyLoadedPlist() {
+      const values = Object.fromEntries(parsedData.entries.map(entry => [entry.key, entry.value]));
+      const model = values["Z/dqyWS6OZTRy10UcmUAhw"] || values["+1TeoctsaQC55zwHZ6MESg"] || "";
+      const board = values["/YYygAofPDbhrwToVsXdeA"] || "";
+      const modelNumber = values["97JDvERpVwO+GHtthIh7hA"] || "";
+      const chip = values["5pYKlGnYYBzGvAlIU8RjEQ"] || "";
+      const region = values["yK+xavymRGZ3xWc1tb8XDg"] || "";
+      const architecture = values["k7QIBwZJJOVw+Sej/8h8VA"] || "";
+      const recognized = Boolean(model || board || modelNumber);
+      byId("idTitle").textContent = recognized ? (model || "Model adı plist'te yok") : "Tanınabilir model bilgisi bulunamadı";
+      const details = [
+        `Kaynak: ${plistSource}`,
+        model && `Model: ${model}`,
+        board && `Kart: ${board}`,
+        modelNumber && `Model No: ${modelNumber}`,
+        chip && `Çip: ${chip}`,
+        architecture && `Mimari: ${architecture}`,
+        region && `Bölge: ${region}`,
+        parsedData.version !== "-" && `CacheVersion: ${parsedData.version}`,
+        "Canlı USB cihazı sorgulanmadı"
+      ].filter(Boolean);
+      byId("idDetails").textContent = details.join(" • ");
+      byId("deviceState").textContent = "Canlı USB taraması yapılmıyor; yalnızca yerel plist içeriği inceleniyor.";
+    }
+
     function loadXml(xmlText, message = "Yüklendi") {
       const nextData = parsePlist(xmlText);
       parsedData = nextData;
+      plistSource = message;
       byId("rawXml").value = xmlText;
       renderAll();
+      identifyLoadedPlist();
       byId("status").textContent = message;
       setTimeout(() => { byId("status").textContent = ""; }, 2500);
     }
 
+    byId("identifyBtn").addEventListener("click", identifyLoadedPlist);
     byId("filterInput").addEventListener("input", renderAll);
     byId("clearFilter").addEventListener("click", () => {
       byId("filterInput").value = "";
@@ -277,18 +340,41 @@
       try { loadXml(byId("rawXml").value, "XML güncellendi"); }
       catch (error) { alert(error.message); }
     });
-    byId("fileInput").addEventListener("change", async event => {
-      const file = event.target.files?.[0];
+    async function handleFile(file) {
       if (!file) return;
       try {
         if (file.size > MAX_XML_LENGTH) throw new Error("XML dosyası 10 MB sınırını aşıyor.");
         loadXml(await file.text(), `${file.name} yüklendi`);
       } catch (error) {
-        alert(error.message);
+        byId("status").textContent = error.message;
       } finally {
-        event.target.value = "";
+        fileInput.value = "";
+      }
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        fileInput.click();
       }
     });
+    fileInput.addEventListener("change", event => {
+      handleFile(event.target.files?.[0]);
+    });
+    dropzone.addEventListener("dragover", event => {
+      event.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+    dropzone.addEventListener("drop", event => {
+      event.preventDefault();
+      dropzone.classList.remove("dragover");
+      handleFile(event.dataTransfer?.files?.[0]);
+    });
+
     function toJson() {
       return JSON.stringify({
         CacheUUID: parsedData.uuid,
