@@ -8,6 +8,7 @@ on:
       - misaka27.py
       - misaka27_web.py
       - misaka27.html
+      - mobilegestalt.html
       - LICENSE
       - README.md
       - .github/workflows/build-windows.yml
@@ -30,7 +31,7 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $unpack
           $source = Get-ChildItem -Path $unpack -Directory | Select-Object -First 1
           Copy-Item (Join-Path $source.FullName "misaka27_web.py") -Destination (Join-Path $env:GITHUB_WORKSPACE "misaka27_web.py")
-          Copy-Item (Join-Path $source.FullName "misaka27.html") -Destination (Join-Path $env:GITHUB_WORKSPACE "misaka27.html")
+          Copy-Item (Join-Path $source.FullName "mobilegestalt.html") -Destination (Join-Path $env:GITHUB_WORKSPACE "mobilegestalt.html")
           Copy-Item (Join-Path $source.FullName "LICENSE") -Destination $env:GITHUB_WORKSPACE
 
       - name: Set up Python
@@ -42,7 +43,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check pyinstaller==6.22.3
 
       - name: Build executable
-        run: python -m PyInstaller --clean --noconfirm --onefile --console --name misaka27.4 --add-data "misaka27.html;." misaka27_web.py
+        run: python -m PyInstaller --clean --noconfirm --onefile --console --name misaka27.4 --add-data "mobilegestalt.html;." misaka27_web.py
 
       - name: Smoke-test executable
         shell: pwsh
@@ -81,8 +82,8 @@ jobs:
               try { $page = Invoke-WebRequest -Uri "$baseUrl/" -TimeoutSec 2 }
               catch { Start-Sleep -Milliseconds 500 }
             }
-            if ($null -eq $page -or $page.Content -notmatch "Seçimler yalnızca") {
-              throw "Embedded HTML interface did not load."
+            if ($null -eq $page -or $page.Content -notmatch "MobileGestalt Plist Inspector") {
+              throw "Embedded MobileGestalt Plist interface did not load."
             }
             $blocked = Invoke-WebRequest -Uri "$baseUrl/api/load" -Headers @{ Origin = "https://attacker.example" } -SkipHttpErrorCheck
             if ($blocked.StatusCode -ne 403) { throw "Cross-origin request was not rejected." }
@@ -105,9 +106,8 @@ jobs:
           @'
           M-SAKA27 27.4 - Windows local interface
 
-          This is a local feature catalog and JSON profile utility. It does
-          not connect to iPhones or apply iOS settings. Feature selections
-          only create a text summary.
+          This is a local MobileGestalt plist viewer. It does not connect to
+          iPhones, change device settings, or upload plist data.
           Before --reset, import, or profile overwrite, a timestamped backup
           is created beside the affected profile.
 
@@ -121,7 +121,7 @@ jobs:
 
           The profile is stored beside the executable as profile_27_4.json.
           '@ | Set-Content -Path package\README.txt -Encoding UTF8
-          Copy-Item misaka27.html package\
+          Copy-Item mobilegestalt.html package\
           Compress-Archive -Path package\* -DestinationPath misaka27.4-Windows.zip -Force
 
       - name: Upload Windows files

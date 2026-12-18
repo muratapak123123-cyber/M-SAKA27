@@ -15,6 +15,7 @@ APP_VERSION = "27.4"
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_PROFILE_BYTES = 1024 * 1024
+PROFILE_LOCK = threading.Lock()
 
 
 def resource_path(relative_path: str) -> Path:
@@ -69,8 +70,9 @@ def write_profile(profile_path: Path, payload: dict) -> Path | None:
             temporary_file.flush()
             os.fsync(temporary_file.fileno())
 
-        backup_path = backup_existing_profile(profile_path)
-        os.replace(temporary_path, profile_path)
+        with PROFILE_LOCK:
+            backup_path = backup_existing_profile(profile_path)
+            os.replace(temporary_path, profile_path)
         temporary_path = None
         return backup_path
     finally:
@@ -132,7 +134,7 @@ def make_handler(html_path: Path, profile_path: Path):
                 return
 
             request_path = urlsplit(self.path).path
-            if request_path in ("/", "/index.html", "/misaka27.html"):
+            if request_path in ("/", "/index.html", "/mobilegestalt.html"):
                 try:
                     content = html_path.read_bytes()
                 except OSError:
@@ -223,7 +225,7 @@ def make_handler(html_path: Path, profile_path: Path):
 
 
 def start_server(port: int = DEFAULT_PORT, open_browser: bool = True) -> None:
-    html_path = resource_path("misaka27.html")
+    html_path = resource_path("mobilegestalt.html")
     profile_path = default_profile_path()
     if not html_path.is_file():
         raise FileNotFoundError(f"Arayüz dosyası bulunamadı: {html_path}")

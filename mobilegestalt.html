@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MobileGestalt Plist Arayüzü — misaka 27.4</title>
+  <style>
+    :root {
+      --bg: #0e1117;
+      --panel: #161b24;
+      --card: #1d2430;
+      --border: #2e384b;
+      --text: #eef3fa;
+      --muted: #98a6bc;
+      --accent: #e11d48;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 56px; }
+    header {
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px;
+    }
+    h1 { margin: 0; font-size: 1.3rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 4px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, input, textarea {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 9px 12px; font-size: 0.92rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); border-color: var(--accent); }
+    .cards {
+      margin-top: 16px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .card .k { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; }
+    .card .v { font-size: 1.05rem; font-weight: 700; margin-top: 4px; word-break: break-all; }
+    .toolbar { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .toolbar input { flex: 1; min-width: 240px; }
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.88rem; }
+    th { background: var(--card); color: var(--muted); font-weight: 600; }
+    td.key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #fda4af; word-break: break-all; }
+    td.val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    details { margin-top: 16px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    summary { cursor: pointer; font-weight: 600; }
+    textarea { width: 100%; min-height: 220px; margin-top: 10px; font-family: ui-monospace, monospace; }
+    .status { color: var(--ok); font-size: 0.88rem; align-self: center; }
+    .notice { margin-top: 14px; color: var(--muted); font-size: 0.88rem; }
+    @media (max-width: 700px) { table { display: block; overflow-x: auto; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>MobileGestalt Plist Inspector</h1>
+        <div class="sub">CacheUUID: <span id="uuid">-</span> • CacheVersion: <span id="ver">-</span></div>
+      </div>
+      <div class="actions">
+        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+          <input type="file" id="fileInput" accept=".plist,.xml,application/xml,text/xml" style="display:none;" />
+          <span class="card" style="padding:8px 12px;">Plist Yükle</span>
+        </label>
+        <button id="copyJson" class="primary" type="button">JSON Kopyala</button>
+        <button id="downloadJson" type="button">JSON İndir</button>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+      </div>
+    </header>
+
+    <p class="notice">Plist dosyası bu tarayıcıda yerel olarak işlenir; cihaza bağlanılmaz ve ayarlar değiştirilmez. En fazla 10 MB dosya yüklenebilir.</p>
+    <section class="cards" id="summaryCards"></section>
+
+    <div class="toolbar">
+      <input id="filterInput" type="search" placeholder="Anahtar veya değer ara (ör. iPhone14,7, D27AP, arm64e, TU/A)..." />
+      <button id="clearFilter" type="button">Temizle</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th style="width: 38%;">Key</th><th style="width: 14%;">Tip</th><th>Değer</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+
+    <details>
+      <summary>Ham XML Plist (Düzenleyip Yeniden Ayrıştır)</summary>
+      <textarea id="rawXml" spellcheck="false"></textarea>
+      <div class="actions" style="margin-top:10px;">
+        <button id="parseBtn" class="primary" type="button">XML'i Yeniden Yükle</button>
+      </div>
+    </details>
+  </div>
+
+  <script>
+    "use strict";
+    const MAX_XML_LENGTH = 10 * 1024 * 1024;
+    const INITIAL_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CacheUUID</key><string>C22F807C-6412-4C69-923A-85734EF854BF</string>
+  <key>CacheVersion</key><string>24C5049f</string>
+  <key>CacheExtra</key>
+  <dict>
+    <key>+1TeoctsaQC55zwHZ6MESg</key><string>iPhone14,7</string>
+    <key>+3Uf0Pm5F8Xy7Onyvko0vA</key><string>iPhone</string>
+    <key>/YYygAofPDbhrwToVsXdeA</key><string>D27AP</string>
+    <key>0+nc/Udy4WNG8S+Q7a/s1A</key><string>iPhone14,7</string>
+    <key>4W7X4OWHjri5PGaAGsCWxw</key><integer>52</integer>
+    <key>4qfpxrvLtWillIHpIsVgMA</key><string>A3E3ACEE-BDF0-4A56-8E22-FBC71603FCEA</string>
+    <key>5pYKlGnYYBzGvAlIU8RjEQ</key><string>t8110</string>
+    <key>96GRvvjuBKkU4HzNsYcHPA</key><string>11.2.0</string>
+    <key>97JDvERpVwO+GHtthIh7hA</key><string>A2882</string>
+    <key>9UCjT7Qfi4xLVvPAKIzTCQ</key><string>Beta</string>
+    <key>G91h5IuJvXISeyngNFqEpg</key><string>iPhone14,7</string>
+    <key>GEsznZwAYGOa1a67QU1Uew</key><string>iPhone14,7</string>
+    <key>GGIIDN/ANr8X2WrgS6nBYQ</key><string>D27AP</string>
+    <key>HBG+hj/Oz89PjVgn93Jd8A</key><string>rsa4096</string>
+    <key>JHXk7RXOxvlqK+SxkwcM2A</key><array><string>nfc-express</string><string>alisha</string><string>find-my</string></array>
+    <key>LeSRsiLoJCMhjn6nd6GWbQ</key><string>mBoot-20457.60.77.0.2</string>
+    <key>Nzu4E/VsXjEIa83CkRdZrQ</key><string>sha2-384</string>
+    <key>Z/dqyWS6OZTRy10UcmUAhw</key><string>iPhone 14</string>
+    <key>c7fCSBIbX1mFaRoKT5zTIw</key><string>Amkor</string>
+    <key>cVdYn5ajyDgnkT7YmtD1Gg</key><array><string>arm64e</string><string>arm64</string></array>
+    <key>gBw7IWiBnLHaA+lBrZBgWw</key><integer>600</integer>
+    <key>ivIu8YTDnBSrYv/SN4G8Ag</key><string>iPhone OS</string>
+    <key>mZfUC7qo4pURNhyMHZ62RQ</key><string>24C5049f</string>
+    <key>oPeik/9e8lQWMszEjbPzng</key><dict><key>ArtworkDeviceProductDescription</key><string>iPhone 14</string><key>ArtworkDeviceScaleFactor</key><integer>3</integer><key>ArtworkDeviceSubType</key><integer>2532</integer><key>ArtworkDisplayGamut</key><string>P3</string><key>DevicePerformanceMemoryClass</key><integer>6</integer><key>GraphicsFeatureSetClass</key><string>APPLE8</string></dict>
+    <key>qwXfFvH5jPXPxrny0XuGtQ</key><string>D8CDEE3E-E3B9-11F1-8844-BAC2B9C461D9</string>
+    <key>xUHcyT2/HE8oi/4LaOI+Sw</key><string>GUID_partition_scheme</string>
+    <key>yK+xavymRGZ3xWc1tb8XDg</key><string>TU/A</string>
+    <key>yjP8DgByZmLk04Ta6f6DWQ</key><string>iOS</string>
+    <key>ym8C/Ut5YcBnqAdm4NEDLQ</key><string>x509</string>
+  </dict>
+</dict>
+</plist>`;
+
+    let parsedData = { uuid: "-", version: "-", entries: [] };
+    const byId = id => document.getElementById(id);
+
+    function parseNode(node) {
+      const tag = node.tagName;
+      if (tag === "string" || tag === "key") return { type: "string", value: node.textContent };
+      if (tag === "integer" || tag === "real") {
+        const value = Number(node.textContent.trim());
+        if (!Number.isFinite(value)) throw new Error(`Geçersiz ${tag} değeri.`);
+        return { type: tag, value };
+      }
+      if (tag === "true" || tag === "false") return { type: "boolean", value: tag === "true" };
+      if (tag === "data") {
+        const clean = node.textContent.replace(/\s+/g, "");
+        return { type: "data (base64)", value: `${clean.slice(0, 48)}… (${clean.length} karakter)` };
+      }
+      if (tag === "array") {
+        const items = Array.from(node.children).map(parseNode);
+        return { type: "array", value: items.map(item => item.value) };
+      }
+      if (tag === "dict") {
+        const result = Object.create(null);
+        const children = Array.from(node.children);
+        if (children.length % 2 !== 0) throw new Error("Plist sözlüğünde eşleşmeyen key/value var.");
+        for (let i = 0; i < children.length; i += 2) {
+          if (children[i].tagName !== "key") throw new Error("Plist sözlüğünde key bekleniyordu.");
+          result[children[i].textContent] = parseNode(children[i + 1]).value;
+        }
+        return { type: "dict", value: result };
+      }
+      throw new Error(`Desteklenmeyen plist türü: ${tag}`);
+    }
+
+    function parsePlist(xmlText) {
+      if (xmlText.length > MAX_XML_LENGTH) throw new Error("XML dosyası 10 MB sınırını aşıyor.");
+      const doctype = xmlText.match(/<!DOCTYPE\b[^>]*>/i);
+      if (doctype && doctype[0].includes("[")) {
+        throw new Error("Güvenlik nedeniyle dahili entity içeren DOCTYPE kabul edilmez.");
+      }
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      if (doc.querySelector("parsererror")) throw new Error("XML biçimi geçersiz.");
+      const plist = doc.documentElement;
+      const rootDict = plist?.tagName === "plist" ? plist.querySelector(":scope > dict") : null;
+      if (!rootDict) throw new Error("Geçerli bir <plist><dict> bulunamadı.");
+
+      const root = parseNode(rootDict).value;
+      const extra = root.CacheExtra;
+      if (extra !== undefined && (extra === null || Array.isArray(extra) || typeof extra !== "object")) {
+        throw new Error("CacheExtra bir plist sözlüğü olmalı.");
+      }
+      const entries = Object.entries(extra || {}).map(([key, value]) => ({
+        key,
+        type: value === null ? "null" : Array.isArray(value) ? "array" : typeof value === "object" ? "dict" : typeof value,
+        value: typeof value === "object" && value !== null ? JSON.stringify(value) : String(value)
+      }));
+      return {
+        uuid: root.CacheUUID === undefined ? "-" : String(root.CacheUUID),
+        version: root.CacheVersion === undefined ? "-" : String(root.CacheVersion),
+        entries
+      };
+    }
+
+    function addCell(row, value, className = "") {
+      const cell = document.createElement("td");
+      if (className) cell.className = className;
+      cell.textContent = String(value);
+      row.appendChild(cell);
+    }
+
+    function renderAll() {
+      const query = byId("filterInput").value.trim().toLowerCase();
+      byId("uuid").textContent = parsedData.uuid;
+      byId("ver").textContent = parsedData.version;
+      const values = Object.fromEntries(parsedData.entries.map(entry => [entry.key, entry.value]));
+      const cards = [
+        ["Model", values["Z/dqyWS6OZTRy10UcmUAhw"] || values["+1TeoctsaQC55zwHZ6MESg"] || "-"],
+        ["Donanım", values["/YYygAofPDbhrwToVsXdeA"] || "-"],
+        ["SoC / Arch", `${values["5pYKlGnYYBzGvAlIU8RjEQ"] || "-"} / ${values["k7QIBwZJJOVw+Sej/8h8VA"] || "arm64e"}`],
+        ["Bölge", values["yK+xavymRGZ3xWc1tb8XDg"] || "-"],
+        ["Toplam Key", String(parsedData.entries.length)]
+      ];
+      const summary = byId("summaryCards");
+      summary.replaceChildren();
+      for (const [label, value] of cards) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const key = document.createElement("div");
+        key.className = "k";
+        key.textContent = label;
+        const content = document.createElement("div");
+        content.className = "v";
+        content.textContent = value;
+        card.append(key, content);
+        summary.appendChild(card);
+      }
+
+      const filtered = parsedData.entries.filter(entry =>
+        !query || `${entry.key} ${entry.value} ${entry.type}`.toLowerCase().includes(query)
+      );
+      const rows = byId("rows");
+      rows.replaceChildren();
+      for (const entry of filtered) {
+        const row = document.createElement("tr");
+        addCell(row, entry.key, "key");
+        addCell(row, entry.type);
+        addCell(row, entry.value, "val");
+        rows.appendChild(row);
+      }
+    }
+
+    function loadXml(xmlText, message = "Yüklendi") {
+      const nextData = parsePlist(xmlText);
+      parsedData = nextData;
+      byId("rawXml").value = xmlText;
+      renderAll();
+      byId("status").textContent = message;
+      setTimeout(() => { byId("status").textContent = ""; }, 2500);
+    }
+
+    byId("filterInput").addEventListener("input", renderAll);
+    byId("clearFilter").addEventListener("click", () => {
+      byId("filterInput").value = "";
+      renderAll();
+    });
+    byId("parseBtn").addEventListener("click", () => {
+      try { loadXml(byId("rawXml").value, "XML güncellendi"); }
+      catch (error) { alert(error.message); }
+    });
+    byId("fileInput").addEventListener("change", async event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        if (file.size > MAX_XML_LENGTH) throw new Error("XML dosyası 10 MB sınırını aşıyor.");
+        loadXml(await file.text(), `${file.name} yüklendi`);
+      } catch (error) {
+        alert(error.message);
+      } finally {
+        event.target.value = "";
+      }
+    });
+    function toJson() {
+      return JSON.stringify({
+        CacheUUID: parsedData.uuid,
+        CacheVersion: parsedData.version,
+        CacheExtra: Object.fromEntries(parsedData.entries.map(entry => [entry.key, { type: entry.type, value: entry.value }]))
+      }, null, 2);
+    }
+    byId("copyJson").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(toJson());
+        byId("status").textContent = "JSON kopyalandı";
+      } catch {
+        byId("status").textContent = "Panoya kopyalanamadı";
+      }
+    });
+    byId("downloadJson").addEventListener("click", () => {
+      const blob = new Blob([toJson()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `gestalt_${parsedData.version || "cache"}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    loadXml(INITIAL_XML, "Örnek plist yüklendi");
+  </script>
+</body>
+</html>

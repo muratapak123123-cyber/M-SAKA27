@@ -3,9 +3,9 @@ MİSAKA 27 UYUMLU CİHAZLARI
 
 ## Windows package
 
-The Windows build opens a local browser interface containing a feature
-catalogue and profile commands. Selections only create a text summary; the
-application does not connect to iPhones or apply iOS settings.
+The Windows build opens a local MobileGestalt plist inspector in your browser.
+It reads plist files selected by the user locally and does not connect to
+iPhones, change device settings, or upload plist data.
 
 Profiles can be exported with `--export profile.json`, imported with
 `--import profile.json`, or reset with `--reset`. Existing profiles are backed
