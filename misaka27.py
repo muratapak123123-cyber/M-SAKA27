@@ -1,6 +1,9 @@
 import argparse
 import json
 import re
+import shutil
+import sys
+from datetime import datetime
 from pathlib import Path
 
 AUTHOR_NAME = "Berat"
@@ -64,9 +67,29 @@ def export_config(config: dict, export_path: Path) -> Path:
     return target_path
 
 
+def backup_existing_config(config_path: Path) -> Path | None:
+    if not config_path.is_file():
+        return None
+
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    backup_path = config_path.with_name(f"{config_path.name}.{timestamp}.bak")
+    suffix = 1
+    while backup_path.exists():
+        backup_path = config_path.with_name(
+            f"{config_path.name}.{timestamp}-{suffix}.bak"
+        )
+        suffix += 1
+
+    shutil.copy2(config_path, backup_path)
+    return backup_path
+
+
 def reset_config(config_path: Path) -> dict:
+    backup_path = backup_existing_config(config_path)
     fresh = default_config()
     save_config(config_path, fresh)
+    if backup_path is not None:
+        print(f"Önceki profil yedeklendi: {backup_path}")
     return fresh
 
 
@@ -222,10 +245,16 @@ def import_config(
             None,
         )
 
+    backup_path = backup_existing_config(target_config_path)
     save_config(target_config_path, migrated)
+    backup_message = (
+        f" (mevcut profil yedeklendi: {backup_path})"
+        if backup_path is not None
+        else ""
+    )
     return (
         True,
-        f"Profil içe aktarıldı: {resolved_path} -> {target_config_path}",
+        f"Profil içe aktarıldı: {resolved_path} -> {target_config_path}{backup_message}",
         migrated,
     )
 
@@ -534,4 +563,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     main()

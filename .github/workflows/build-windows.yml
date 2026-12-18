@@ -49,6 +49,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & .\dist\misaka27.exe --import profile.json --validate
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\dist\misaka27.exe --reset
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Get-ChildItem -Path "misaka27_config.json.*.bak" -ErrorAction SilentlyContinue)) {
+            throw "Reset did not create a profile backup."
+          }
 
       - name: Assemble ZIP
         shell: pwsh
